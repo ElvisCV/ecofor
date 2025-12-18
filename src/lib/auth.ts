@@ -2,14 +2,58 @@ import { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 
-// Validar que NEXTAUTH_SECRET esté configurado
-if (!process.env.NEXTAUTH_SECRET) {
-  console.warn('⚠️  NEXTAUTH_SECRET no está configurado. La autenticación puede fallar.')
-  console.warn('   Por favor, configura NEXTAUTH_SECRET en tu archivo .env.local')
-  console.warn('   Debe tener al menos 32 caracteres.')
-} else if (process.env.NEXTAUTH_SECRET.length < 32) {
-  console.warn('⚠️  NEXTAUTH_SECRET es muy corto (mínimo 32 caracteres).')
-  console.warn('   Esto puede causar errores de decripción JWT.')
+// Función para obtener NEXTAUTH_SECRET de manera segura
+function getNextAuthSecret(): string {
+  // Intentar obtener de process.env (carga estándar de Next.js)
+  let secret = process.env.NEXTAUTH_SECRET
+  
+  // Si no está disponible, intentar cargar desde .env.local manualmente (solo en desarrollo)
+  if (!secret && process.env.NODE_ENV === 'development') {
+    try {
+      // Solo en servidor (no en cliente)
+      if (typeof window === 'undefined') {
+        const path = require('path')
+        const fs = require('fs')
+        const envPath = path.join(process.cwd(), '.env.local')
+        
+        if (fs.existsSync(envPath)) {
+          const envContent = fs.readFileSync(envPath, 'utf8')
+          const match = envContent.match(/^NEXTAUTH_SECRET=(.+)$/m)
+          if (match) {
+            secret = match[1].trim().replace(/^["']|["']$/g, '')
+          }
+        }
+      }
+    } catch (error) {
+      // Silenciar errores en caso de que no se pueda leer el archivo
+    }
+  }
+  
+  return secret || ''
+}
+
+// Validar que NEXTAUTH_SECRET esté configurado (solo en servidor)
+let nextAuthSecret = ''
+if (typeof window === 'undefined') {
+  // Solo ejecutar en el servidor
+  nextAuthSecret = getNextAuthSecret()
+  
+  if (!nextAuthSecret) {
+    console.warn('NEXTAUTH_SECRET no está configurado. La autenticación puede fallar.')
+    console.warn('   Por favor, configura NEXTAUTH_SECRET en tu archivo .env.local')
+    console.warn('   Debe tener al menos 32 caracteres.')
+    console.warn('   Reinicia el servidor después de configurarlo.')
+  } else if (nextAuthSecret.length < 32) {
+    console.warn('NEXTAUTH_SECRET es muy corto (mínimo 32 caracteres).')
+    console.warn('   Esto puede causar errores de decripción JWT.')
+  } else {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('NEXTAUTH_SECRET configurado correctamente')
+    }
+  }
+} else {
+  // En el cliente, usar process.env directamente (Next.js lo expone si está configurado)
+  nextAuthSecret = process.env.NEXTAUTH_SECRET || ''
 }
 
 export const authOptions: NextAuthOptions = {
@@ -30,14 +74,37 @@ export const authOptions: NextAuthOptions = {
           const { PrismaClient } = await import('@prisma/client')
           const prisma = new PrismaClient()
 
+          // Normalizar email a minúsculas para búsqueda consistente
+          const normalizedEmail = credentials.email.toLowerCase().trim()
+
+          if (process.env.NODE_ENV === 'development') {
+            console.log('[Auth] Intentando login con email:', normalizedEmail)
+          }
+
+          // Especificar campos explícitamente para evitar errores con campos que no existen en la BD
           const user = await prisma.user.findUnique({
-            where: { email: credentials.email }
+            where: { email: normalizedEmail },
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              password: true,
+              validated: true,
+              type: true,
+              role: true,
+            }
           })
 
-          await prisma.$disconnect()
-
           if (!user) {
+            await prisma.$disconnect()
+            if (process.env.NODE_ENV === 'development') {
+              console.log('[Auth] Usuario no encontrado:', normalizedEmail)
+            }
             return null
+          }
+
+          if (process.env.NODE_ENV === 'development') {
+            console.log('[Auth] Usuario encontrado:', user.email, 'Validado:', user.validated)
           }
 
           const isPasswordValid = await bcrypt.compare(
@@ -45,8 +112,23 @@ export const authOptions: NextAuthOptions = {
             user.password
           )
 
+          if (process.env.NODE_ENV === 'development') {
+            console.log('[Auth] Contraseña válida:', isPasswordValid)
+          }
+
           if (!isPasswordValid || !user.validated) {
+            await prisma.$disconnect()
+            if (process.env.NODE_ENV === 'development') {
+              console.log('[Auth] Login fallido - Password válida:', isPasswordValid, 'Usuario validado:', user.validated)
+            }
             return null
+          }
+
+          // Desconectar después de todas las verificaciones
+          await prisma.$disconnect()
+
+          if (process.env.NODE_ENV === 'development') {
+            console.log('[Auth] Login exitoso para:', user.email)
           }
 
           return {
@@ -57,8 +139,18 @@ export const authOptions: NextAuthOptions = {
             role: user.role,
             validated: user.validated
           }
-        } catch (error) {
-          console.error('Auth error:', error)
+        } catch (error: any) {
+          console.error('[Auth] Error en autenticación:', error)
+          console.error('[Auth] Stack:', error?.stack)
+          console.error('[Auth] Mensaje:', error?.message)
+          // Asegurar desconexión en caso de error
+          try {
+            const { PrismaClient } = await import('@prisma/client')
+            const prisma = new PrismaClient()
+            await prisma.$disconnect()
+          } catch (disconnectError) {
+            // Ignorar errores de desconexión
+          }
           return null
         }
       }
@@ -133,14 +225,14 @@ export const authOptions: NextAuthOptions = {
       },
     },
   },
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: nextAuthSecret || process.env.NEXTAUTH_SECRET,
   debug: process.env.NODE_ENV === "development",
   // Manejar errores de JWT de forma más elegante
   events: {
     async signIn({ user, account, profile }) {
       // Log exitoso de login
       if (process.env.NODE_ENV === "development") {
-        console.log('✅ Login exitoso:', user.email)
+        console.log('Login exitoso:', user.email)
       }
     },
     async signOut({ session, token }) {
@@ -160,7 +252,7 @@ export const authOptions: NextAuthOptions = {
       // Suprimir logs de errores JWT en producción o reducir verbosidad
       if (code === 'JWT_SESSION_ERROR' || code === 'JWT_DECRYPTION_ERROR') {
         if (process.env.NODE_ENV === "development") {
-          console.warn(`⚠️  NextAuth ${code}:`, metadata?.message || 'Token JWT inválido. Limpia las cookies del navegador.')
+          console.warn(`NextAuth ${code}:`, metadata?.message || 'Token JWT inválido. Limpia las cookies del navegador.')
         }
         // No loguear en producción para evitar spam
         return

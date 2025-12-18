@@ -1,7 +1,4 @@
-// ============================================
-// CONFIGURACIÓN DE TARJETAS DEL DASHBOARD
-// Define las tarjetas que ve cada tipo de usuario
-// ============================================
+// Configuración de tarjetas del dashboard
 
 import {
   Package,
@@ -14,6 +11,8 @@ import {
   Activity,
   Star,
   ArrowRight,
+  DollarSign,
+  Sparkles,
 } from 'lucide-react'
 import { ROUTES } from '@/lib/constants/dashboard'
 
@@ -214,6 +213,28 @@ export const ADMIN_CARDS: DashboardCard[] = [
     buttonText: 'Ver Actividad',
     buttonVariant: 'outline',
     route: ROUTES.ADMIN.ACTIVIDAD,
+  },
+  {
+    id: 'precios',
+    title: 'Gestión de Precios',
+    description: 'Administrar listas de precios y asignar precios personalizados',
+    icon: DollarSign,
+    iconColor: 'text-amber-600',
+    iconBgColor: 'bg-amber-100',
+    buttonText: 'Gestionar Precios',
+    buttonGradient: 'from-amber-600 to-orange-600',
+    route: ROUTES.ADMIN.PRECIOS,
+  },
+  {
+    id: 'ofertas',
+    title: 'Ofertas Especiales',
+    description: 'Seleccionar productos destacados para la página principal',
+    icon: Sparkles,
+    iconColor: 'text-pink-600',
+    iconBgColor: 'bg-pink-100',
+    buttonText: 'Gestionar Ofertas',
+    buttonGradient: 'from-pink-600 to-rose-600',
+    route: ROUTES.ADMIN.OFERTAS,
   },
 ]
 

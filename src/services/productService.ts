@@ -66,8 +66,47 @@ export interface CategoryWithCount {
 }
 
 export class ProductService {
-  // Calcular precio según tipo de usuario
-  static calculatePrice(product: {
+  // Calcular precio según tipo de usuario y lista de precios
+  static async calculatePrice(
+    productId: string,
+    userId?: string,
+    userType?: string,
+    quantity: number = 1
+  ): Promise<number> {
+    // Si hay userId, intentar obtener precio de lista personalizada
+    if (userId) {
+      const { PriceListService } = await import('./priceListService')
+      const customPrice = await PriceListService.getProductPriceForUser(
+        productId,
+        userId,
+        quantity
+      )
+      if (customPrice !== null) {
+        return customPrice
+      }
+    }
+
+    // Fallback: usar lógica antigua (basePrice/wholesalePrice)
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        basePrice: true,
+        wholesalePrice: true
+      }
+    })
+
+    if (!product) {
+      throw new NotFoundError('Producto')
+    }
+
+    if (userType === 'EMPRESA' && product.wholesalePrice) {
+      return Number(product.wholesalePrice)
+    }
+    return Number(product.basePrice)
+  }
+
+  // Método sincrónico para compatibilidad (usa precio base)
+  static calculatePriceSync(product: {
     basePrice: number
     wholesalePrice?: number
   }, userType?: string): number {
@@ -98,6 +137,7 @@ export class ProductService {
   }
 
   // Obtener precio final (considerando promociones)
+  // Método sincrónico para compatibilidad con código existente
   static getFinalPrice(product: {
     basePrice: number
     wholesalePrice?: number
@@ -112,8 +152,62 @@ export class ProductService {
       return Number(product.promotionPrice)
     }
     
-    // Si no, usar precio según tipo de usuario
-    return this.calculatePrice(product, userType)
+    // Si no, usar precio según tipo de usuario (método sincrónico)
+    return this.calculatePriceSync(product, userType)
+  }
+
+  // Obtener precio final con listas de precios (método asíncrono)
+  static async getFinalPriceWithPriceList(
+    productId: string,
+    userId?: string,
+    userType?: string,
+    quantity: number = 1
+  ): Promise<number> {
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        promotion: true,
+        promotionPrice: true,
+        promotionStart: true,
+        promotionEnd: true
+      }
+    })
+
+    if (!product) {
+      throw new NotFoundError('Producto')
+    }
+
+    // Si está en promoción, usar precio promocional
+    if (this.isOnPromotion({
+      promotion: product.promotionStart && product.promotionEnd ? {
+        startDate: product.promotionStart,
+        endDate: product.promotionEnd
+      } : null,
+      promotionPrice: product.promotionPrice
+    })) {
+      return Number(product.promotionPrice)
+    }
+
+    // Si no, usar precio de lista o precio base
+    if (userId) {
+      const customPrice = await this.calculatePrice(productId, userId, userType, quantity)
+      return customPrice
+    }
+
+    // Fallback a precio base
+    const fullProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        basePrice: true,
+        wholesalePrice: true
+      }
+    })
+
+    if (!fullProduct) {
+      throw new NotFoundError('Producto')
+    }
+
+    return this.calculatePriceSync(fullProduct, userType)
   }
 
   // Obtener todos los productos con filtros opcionales

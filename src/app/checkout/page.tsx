@@ -126,10 +126,10 @@ export default function CheckoutPage() {
         // Verificar nuevamente antes de redirigir
         // Solo redirigir si realmente está vacío después de esperar
         if (items.length === 0 && !cartLoading) {
-          console.log('⚠️ Carrito sigue vacío después de esperar, redirigiendo al catálogo')
+          console.log('Carrito sigue vacío después de esperar, redirigiendo al catálogo')
           router.push('/catalogo')
         } else {
-          console.log('✅ Carrito tiene items después de esperar:', items.length)
+          console.log('Carrito tiene items después de esperar:', items.length)
         }
         setHasCheckedCart(true)
       }, 5000) // Aumentar a 5 segundos para dar más tiempo a que el carrito se cargue
@@ -247,6 +247,41 @@ export default function CheckoutPage() {
       return
     }
 
+    // VALIDAR STOCK ANTES DE ENVIAR
+    try {
+      const stockValidationResponse = await fetch('/api/cart/validate-stock', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken || '',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          items: items.map(item => ({
+            productId: item.productId,
+            quantity: item.quantity
+          }))
+        })
+      })
+
+      if (!stockValidationResponse.ok) {
+        const errorData = await stockValidationResponse.json()
+        setErrors({ submit: errorData.error || 'Error al validar stock. Algunos productos pueden no tener stock suficiente.' })
+        setIsSubmitting(false)
+        return
+      }
+
+      const validationResult = await stockValidationResponse.json()
+      if (!validationResult.valid) {
+        setErrors({ submit: validationResult.error || 'Stock insuficiente para uno o más productos. Por favor, revisa tu carrito.' })
+        setIsSubmitting(false)
+        return
+      }
+    } catch (error) {
+      console.error('Error validando stock:', error)
+      // Continuar de todas formas, el servidor validará nuevamente
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -280,7 +315,7 @@ export default function CheckoutPage() {
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 segundos timeout
 
-      console.log('🔍 Enviando pedido:', {
+      console.log('Enviando pedido:', {
         hasSession: !!session,
         userId: session?.user?.id,
         hasCSRFToken: !!csrfToken,
@@ -299,7 +334,7 @@ export default function CheckoutPage() {
         signal: controller.signal
       })
 
-      console.log('🔍 Respuesta recibida:', {
+      console.log('Respuesta recibida:', {
         status: response.status,
         ok: response.ok,
         headers: Object.fromEntries(response.headers.entries())

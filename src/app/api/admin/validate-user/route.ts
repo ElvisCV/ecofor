@@ -1,6 +1,7 @@
 import { withCSRFProtection, prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { withAdminAuth, AuthSession } from "@/lib/middleware/auth"
+import { NotificationService } from "@/services/notificationService"
 
 
 
@@ -32,14 +33,28 @@ async function validateUserHandler(request: NextRequest, session: AuthSession) {
         }
       })
 
+      // Enviar notificación de validación (en background)
+      NotificationService.sendValidationEmail(userId, true).catch(error => {
+        console.error('[NOTIFICATIONS] Error al enviar email de validación:', error)
+      })
+
       return NextResponse.json({
         message: "Usuario aprobado exitosamente"
       })
     } else {
+      // Obtener email antes de eliminar
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true }
+      })
+
       // Rechazar usuario (eliminar de la base de datos)
       await prisma.user.delete({
         where: { id: userId }
       })
+
+      // Nota: No enviamos email de rechazo si eliminamos el usuario
+      // Si se quiere notificar, cambiar a soft delete o actualizar validated: false
 
       return NextResponse.json({
         message: "Usuario rechazado y eliminado"

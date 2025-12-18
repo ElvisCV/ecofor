@@ -3,6 +3,8 @@ import { ProductCard } from "./product-card"
 import { Card, CardContent } from "./card"
 import { AlertTriangle } from "lucide-react"
 import { useMemo } from "react"
+import { useSession } from "next-auth/react"
+import { canViewPrices } from "@/lib/utils/priceVisibility"
 
 
 
@@ -33,9 +35,16 @@ interface ProductCardWrapperProps {
     }
   }
   userType?: string
+  canViewPrices?: boolean
 }
 
-export function ProductCardWrapper({ product, userType }: ProductCardWrapperProps) {
+export function ProductCardWrapper({ product, userType, canViewPrices: canViewPricesProp }: ProductCardWrapperProps) {
+  const { data: session } = useSession()
+  
+  // Si no se pasa canViewPrices como prop, calcularlo desde la sesión
+  const userCanViewPrices = canViewPricesProp !== undefined 
+    ? canViewPricesProp 
+    : canViewPrices(session)
   try {
     // Función para determinar si un producto debe estar en promoción
     // Solo algunos productos específicos estarán en oferta
@@ -102,22 +111,23 @@ export function ProductCardWrapper({ product, userType }: ProductCardWrapperProp
     }, [product.sku, product.basePrice, product.wholesalePrice, isOnPromotion])
 
     // Transformar el producto al formato que espera ProductCard
+    // Si el usuario no puede ver precios, ocultar información de precios
     const transformedProduct = {
       id: product.id,
       name: product.name,
       slug: product.slug || product.id, // Usar ID como slug si no hay slug
       shortDescription: product.shortDescription || '',
       sku: product.sku,
-      finalPrice: product.basePrice || 0,
-      originalPrice: originalPrice,
-      isOnPromotion: isOnPromotion,
-      priceDisplay: {
+      finalPrice: userCanViewPrices ? (product.basePrice || 0) : null,
+      originalPrice: userCanViewPrices ? originalPrice : null,
+      isOnPromotion: userCanViewPrices ? isOnPromotion : false,
+      priceDisplay: userCanViewPrices ? {
         final: product.basePrice || 0,
         original: originalPrice,
         discount: originalPrice && product.basePrice
           ? Math.round(((originalPrice - product.basePrice) / originalPrice) * 100)
           : 0
-      },
+      } : null,
       stock: product.stock || 0,
       minStock: 5, // Valor por defecto
       brand: product.brand || '',
@@ -139,7 +149,7 @@ export function ProductCardWrapper({ product, userType }: ProductCardWrapperProp
       }
     }
 
-    return <ProductCard product={transformedProduct} userType={userType} />
+    return <ProductCard product={transformedProduct} userType={userType} canViewPrices={userCanViewPrices} />
   } catch (error) {
     console.error("Error rendering ProductCard:", error)
     return (

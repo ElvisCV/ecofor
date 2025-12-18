@@ -822,6 +822,7 @@ function CatalogoContent() {
                 key={product.id}
                 product={productCardData}
                 userType={session?.user?.type}
+                canViewPrices={canViewPrices}
               />
             )
           })}

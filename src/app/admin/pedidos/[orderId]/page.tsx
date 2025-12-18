@@ -393,6 +393,17 @@ export default function AdminOrderDetailPage({ params }: RouteParams) {
     try {
       setUpdating(true)
 
+      // Log para debugging
+      console.log('[STATUS CHANGE] Intentando cambiar estado:', {
+        orderId,
+        currentStatus: order?.status,
+        newStatus: selectedNewStatus,
+        hasReason: !!statusReason,
+        hasNotes: !!statusNotes,
+        hasTracking: !!trackingNumber,
+        hasEstimatedDate: !!estimatedDate
+      })
+
       const response = await fetch(`/api/admin/orders/${orderId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -405,10 +416,56 @@ export default function AdminOrderDetailPage({ params }: RouteParams) {
         })
       })
 
-      const data = await response.json()
+      console.log('[STATUS CHANGE] Response status:', response.status, response.statusText)
+
+      let data
+      try {
+        data = await response.json()
+      } catch (jsonError) {
+        // Si la respuesta no es JSON, obtener el texto
+        const text = await response.text()
+        throw new Error(`Error del servidor: ${text || response.statusText}`)
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || 'Error al cambiar estado')
+        // Construir mensaje de error más detallado
+        let errorMessage = ''
+        
+        // Manejar error principal
+        if (data.error) {
+          if (typeof data.error === 'string') {
+            errorMessage = data.error
+          } else if (typeof data.error === 'object') {
+            errorMessage = JSON.stringify(data.error, null, 2)
+          } else {
+            errorMessage = String(data.error)
+          }
+        } else {
+          errorMessage = 'Error al cambiar estado'
+        }
+        
+        // Si hay detalles adicionales, agregarlos
+        if (data.details) {
+          if (Array.isArray(data.details)) {
+            errorMessage += '\n' + data.details.join('\n')
+          } else if (typeof data.details === 'object') {
+            errorMessage += '\n' + JSON.stringify(data.details, null, 2)
+          } else {
+            errorMessage += '\n' + String(data.details)
+          }
+        }
+        
+        // Si hay información sobre transiciones válidas
+        if (data.currentStatus && data.attemptedStatus) {
+          errorMessage += `\nEstado actual: ${data.currentStatus}, Intento: ${data.attemptedStatus}`
+        }
+        
+        // Si hay código de error de Prisma
+        if (data.code) {
+          errorMessage += `\nCódigo de error: ${data.code}`
+        }
+        
+        throw new Error(errorMessage)
       }
 
       setShowStatusModal(false)
@@ -417,7 +474,33 @@ export default function AdminOrderDetailPage({ params }: RouteParams) {
       showNotification(`Estado actualizado a ${STATUS_CONFIG[selectedNewStatus].label}`, 'success')
     } catch (error) {
       console.error('Error changing status:', error)
-      showNotification(error instanceof Error ? error.message : 'Error al cambiar estado', 'error')
+      
+      // Mostrar error más detallado
+      let errorMessage = 'Error al cambiar estado'
+      
+      if (error instanceof Error) {
+        errorMessage = error.message
+      } else if (error && typeof error === 'object') {
+        // Si es un objeto, intentar extraer información útil
+        try {
+          errorMessage = JSON.stringify(error, null, 2)
+        } catch {
+          errorMessage = String(error)
+        }
+      } else {
+        errorMessage = String(error)
+      }
+      
+      // Si el mensaje tiene múltiples líneas, mostrar solo la primera en la notificación
+      // pero loguear todo en consola
+      const lines = errorMessage.split('\n')
+      if (lines.length > 1) {
+        console.error('Error completo:', errorMessage)
+        // Mostrar primera línea + indicador
+        errorMessage = lines[0] + (lines.length > 1 ? ' (ver consola para más detalles)' : '')
+      }
+      
+      showNotification(errorMessage, 'error')
     } finally {
       setUpdating(false)
     }

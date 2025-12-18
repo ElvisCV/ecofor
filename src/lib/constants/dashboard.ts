@@ -1,7 +1,4 @@
-// ============================================
-// CONSTANTES DEL DASHBOARD
-// Centraliza todas las rutas, roles y configuraciones
-// ============================================
+// Constantes del dashboard
 
 export const ROUTES = {
   AUTH: {
@@ -20,6 +17,8 @@ export const ROUTES = {
     USUARIOS_TODOS: '/admin/usuarios/todos',
     ROLES: '/admin/roles',
     ACTIVIDAD: '/admin/actividad',
+    PRECIOS: '/admin/precios',
+    OFERTAS: '/admin/ofertas',
   },
 } as const
 

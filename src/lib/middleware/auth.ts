@@ -74,7 +74,7 @@ export function withAuth(
         if (error?.name === 'JWEDecryptionFailed' || error?.message?.includes('decryption')) {
           // Solo loguear en desarrollo y no saturar la consola
           if (process.env.NODE_ENV === "development") {
-            console.warn('⚠️  Token JWT inválido detectado. Limpia las cookies del navegador.')
+            console.warn('Token JWT inválido detectado. Limpia las cookies del navegador.')
           }
           // Retornar error 401 en lugar de 500
           if (options.requireAuth !== false) {
@@ -215,7 +215,7 @@ export async function getSafeSession(): Promise<{
     // Si hay error de decripción JWT, retornar null sin error
     if (error?.name === 'JWEDecryptionFailed' || error?.message?.includes('decryption')) {
       if (process.env.NODE_ENV === "development") {
-        console.warn('⚠️  Token JWT inválido en getSafeSession. Limpia las cookies del navegador.')
+        console.warn('  Token JWT inválido en getSafeSession. Limpia las cookies del navegador.')
       }
       return {
         session: null,
@@ -245,7 +245,7 @@ export async function getValidatedSession(options: AuthMiddlewareOptions = {}): 
     } catch (error: any) {
       // Si hay error de decripción JWT (token inválido), tratar como no autenticado
       if (error?.name === 'JWEDecryptionFailed' || error?.message?.includes('decryption')) {
-        console.warn('⚠️  Token JWT inválido detectado en getValidatedSession.')
+        console.warn('  Token JWT inválido detectado en getValidatedSession.')
         // Retornar error 401
         if (options.requireAuth !== false) {
           return {

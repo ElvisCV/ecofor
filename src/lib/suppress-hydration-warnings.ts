@@ -68,7 +68,7 @@ export function suppressHydrationWarnings() {
     originalWarn.apply(console, args)
   }
   
-  console.log('🔧 Supresión de warnings de hidratación activada globalmente')
+  console.log('Supresión de warnings de hidratación activada globalmente')
 }
 
 // Auto-ejecutar inmediatamente en el cliente

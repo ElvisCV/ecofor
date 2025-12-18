@@ -224,8 +224,8 @@ export default function FeaturedProductsSection({ isScrolling }: FeaturedProduct
                   }}
                 >
                   {/* Card con efecto hover 3D */}
-                  <div className="relative h-[420px] perspective-1000">
-                    <div className="relative h-full bg-gradient-to-br from-white to-gray-50 rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-500 transform-gpu hover:scale-105 hover:-translate-y-4 group-hover:rotate-y-5">
+                  <div className="relative min-h-[420px] perspective-1000">
+                    <div className="relative h-full bg-gradient-to-br from-white to-gray-50 rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-500 transform-gpu hover:scale-105 hover:-translate-y-4 group-hover:rotate-y-5 flex flex-col">
                       {/* Efecto de brillo en hover */}
                       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-all duration-1000"></div>
 
@@ -269,7 +269,7 @@ export default function FeaturedProductsSection({ isScrolling }: FeaturedProduct
                       </div>
 
                       {/* Información del producto */}
-                      <div className="relative p-6 bg-white">
+                      <div className="relative p-6 bg-white flex-1 flex flex-col">
                         {/* Línea decorativa */}
                         <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${colors.bg} transform scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left`}></div>
 
@@ -302,14 +302,16 @@ export default function FeaturedProductsSection({ isScrolling }: FeaturedProduct
                           )}
                         </div>
 
-                        {/* Botón de acción */}
-                        <Link href={`/productos/${product.slug}`}>
-                          <Button
-                            className={`w-full bg-gradient-to-r ${colors.bg} hover:shadow-xl ${colors.glow} text-white font-semibold transform group-hover:scale-105 transition-all duration-300`}
-                          >
-                            Ver Detalles
-                          </Button>
-                        </Link>
+                        {/* Botón de acción - con margen superior automático para empujarlo hacia abajo */}
+                        <div className="mt-auto pt-2">
+                          <Link href={`/productos/${product.slug}`}>
+                            <Button
+                              className={`w-full bg-gradient-to-r ${colors.bg} hover:shadow-xl ${colors.glow} text-white font-semibold transform group-hover:scale-105 transition-all duration-300`}
+                            >
+                              Ver Detalles
+                            </Button>
+                          </Link>
+                        </div>
                       </div>
 
                       {/* Efecto de borde brillante */}

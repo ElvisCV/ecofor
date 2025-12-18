@@ -3,6 +3,7 @@ import { ErrorHandler } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
+import { canViewPrices } from "@/lib/utils/priceVisibility"
 
 interface RouteParams {
   params: Promise<{
@@ -30,6 +31,9 @@ export async function GET(
 
     const { slug } = await params
     const userType = session?.user?.type
+    
+    // Verificar si el usuario puede ver precios
+    const userCanViewPrices = canViewPrices(session)
 
     // Obtener producto por slug
     const product = await ProductService.getProductBySlug(slug)
@@ -50,26 +54,52 @@ export async function GET(
     }
 
     // Enriquecer producto con información de precios y promociones
-    const finalPrice = ProductService.getFinalPrice(product, userType)
-    const isOnPromotion = ProductService.isOnPromotion(product)
-    const originalPrice = ProductService.calculatePrice(product, userType)
+    // Si el usuario no puede ver precios, ocultarlos
+    let enrichedProduct
+    
+    if (!userCanViewPrices) {
+      // Usuario no puede ver precios - ocultar información de precios
+      enrichedProduct = {
+        ...product,
+        // Ocultar todos los campos de precio
+        basePrice: null,
+        wholesalePrice: null,
+        finalPrice: null,
+        originalPrice: null,
+        isOnPromotion: false,
+        priceDisplay: null,
+        stockStatus: {
+          inStock: product.stock > 0,
+          lowStock: product.stock > 0 && product.stock <= (product.minStock || 5),
+          outOfStock: product.stock === 0
+        },
+        userType: null,
+        canViewPrices: false
+      }
+    } else {
+      // Usuario puede ver precios - calcular normalmente
+      const finalPrice = ProductService.getFinalPrice(product, userType)
+      const isOnPromotion = ProductService.isOnPromotion(product)
+      const originalPrice = ProductService.calculatePrice(product, userType)
 
-    const enrichedProduct = {
-      ...product,
-      finalPrice,
-      originalPrice,
-      isOnPromotion,
-      priceDisplay: {
-        final: finalPrice,
-        original: isOnPromotion ? originalPrice : null,
-        discount: isOnPromotion ? Math.round(((originalPrice - finalPrice) / originalPrice) * 100) : 0
-      },
-      stockStatus: {
-        inStock: product.stock > 0,
-        lowStock: product.stock > 0 && product.stock <= (product.minStock || 5),
-        outOfStock: product.stock === 0
-      },
-      userType: userType || null
+      enrichedProduct = {
+        ...product,
+        finalPrice,
+        originalPrice,
+        isOnPromotion,
+        priceDisplay: {
+          final: finalPrice,
+          original: isOnPromotion ? originalPrice : null,
+          discount: isOnPromotion ? Math.round(((originalPrice - finalPrice) / originalPrice) * 100) : 0
+        },
+        stockStatus: {
+          inStock: product.stock > 0,
+          lowStock: product.stock > 0 && product.stock <= (product.minStock || 5),
+          outOfStock: product.stock === 0
+        },
+        userType: userType || null,
+        canViewPrices: true
+      }
     }
 
     return NextResponse.json({

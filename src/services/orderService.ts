@@ -181,7 +181,7 @@ export class OrderService {
 
   // Crear pedido
   static async createOrder(orderData: CreateOrderData, user: UserSession) {
-    // Verificar productos y stock
+    // Verificar productos y stock ANTES de la transacción
     const validation = await this.validateProductsAndStock(orderData.items)
     if (!validation.isValid) {
       throw new BusinessLogicError(validation.error!)
@@ -198,9 +198,29 @@ export class OrderService {
     // Generar número de orden
     const orderNumber = await this.generateOrderNumber()
 
-    // Crear pedido en una transacción
+    // Crear pedido en una transacción atómica
     const order = await prisma.$transaction(async (tx) => {
-      // 1. Crear el pedido
+      // 1. VALIDAR STOCK NUEVAMENTE DENTRO DE LA TRANSACCIÓN (para evitar race conditions)
+      if (orderData.type === ORDER.TYPES.COMPRA) {
+        for (const item of orderData.items) {
+          const product = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { id: true, name: true, stock: true, active: true }
+          })
+
+          if (!product || !product.active) {
+            throw new BusinessLogicError(`Producto ${product?.name || item.productId} no está disponible`)
+          }
+
+          if (product.stock < item.quantity) {
+            throw new BusinessLogicError(
+              `Stock insuficiente para ${product.name}. Disponible: ${product.stock}, Solicitado: ${item.quantity}`
+            )
+          }
+        }
+      }
+
+      // 2. Crear el pedido
       const newOrder = await tx.order.create({
         data: {
           orderNumber,
@@ -221,7 +241,7 @@ export class OrderService {
         }
       })
 
-      // 2. Crear los items del pedido
+      // 3. Crear los items del pedido
       await tx.orderItem.createMany({
         data: totals.orderItems.map(item => ({
           ...item,
@@ -230,17 +250,26 @@ export class OrderService {
         }))
       })
 
-      // 3. Actualizar stock de productos (solo para compras, no cotizaciones)
+      // 4. Actualizar stock de productos (solo para compras, no cotizaciones)
+      // Esto se hace DESPUÉS de crear el pedido para asegurar que el pedido existe
       if (orderData.type === ORDER.TYPES.COMPRA) {
         for (const item of orderData.items) {
-          await tx.product.update({
+          const updatedProduct = await tx.product.update({
             where: { id: item.productId },
             data: {
               stock: {
                 decrement: item.quantity
               }
-            }
+            },
+            select: { stock: true }
           })
+
+          // Verificar que el stock no quedó negativo (protección adicional)
+          if (updatedProduct.stock < 0) {
+            throw new BusinessLogicError(
+              `Error: Stock quedó negativo para el producto. Esto no debería ocurrir.`
+            )
+          }
         }
       }
 

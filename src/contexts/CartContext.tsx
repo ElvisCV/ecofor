@@ -249,7 +249,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           // Si el usuario está autenticado según el cliente, NO lanzar error
           // Simplemente retornar un objeto vacío o null para que el código que llama pueda manejar esto
           if (canUseCart && session?.user) {
-            console.warn('⚠️ Error 401 pero usuario está autenticado. Puede ser problema de sesión/token. No se lanzará error.', errorMessage)
+            console.warn(' Error 401 pero usuario está autenticado. Puede ser problema de sesión/token. No se lanzará error.', errorMessage)
             // Retornar un objeto vacío en lugar de lanzar error
             // Esto permite que el código que llama maneje el caso sin romper
             return { cart: { items: [] }, item: null }
@@ -292,9 +292,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       // Si el usuario está autenticado pero hay un error, loguear con advertencia
       if (canUseCart && session?.user) {
-        console.warn('⚠️ Error en API pero usuario está autenticado:', err)
+        console.warn(' Error en API pero usuario está autenticado:', err)
       } else {
-        console.error('❌ API Error:', err)
+        console.error(' API Error:', err)
       }
       throw err
     }
@@ -348,7 +348,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     console.log('🔄 refreshCart llamado, canUseCart:', canUseCart)
     
     if (!canUseCart) {
-      console.log('⚠️ No se puede usar el carrito, limpiando items')
+      console.log(' No se puede usar el carrito, limpiando items')
       setItems([])
       setError(null)
       return
@@ -360,23 +360,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       
       console.log('📡 Llamando a /api/cart...')
       const response = await apiCall('/api/cart')
-      console.log('✅ Respuesta recibida:', response)
+      console.log(' Respuesta recibida:', response)
       
       // Si la respuesta es vacía (porque hubo un 401 pero el usuario está autenticado), mantener items actuales
       if (!response || (!response.cart && !response.item)) {
-        console.warn('⚠️ Respuesta vacía del servidor (posible problema de sesión). Manteniendo items locales.')
+        console.warn(' Respuesta vacía del servidor (posible problema de sesión). Manteniendo items locales.')
         // NO limpiar el carrito, mantener los items que ya están
         return
       }
       
       if (response.cart && response.cart.items) {
         const transformedItems = response.cart.items.map(transformServerItem)
-        console.log('📦 Items transformados:', transformedItems.length, transformedItems.map(i => ({ id: i.id, productId: i.productId, name: i.name })))
+        console.log(' Items transformados:', transformedItems.length, transformedItems.map(i => ({ id: i.id, productId: i.productId, name: i.name })))
         
         // Si hay items temporales en el estado local, mantenerlos y agregar los del servidor
         const tempItems = items.filter(item => isTemporaryId(item.id))
         if (tempItems.length > 0) {
-          console.log('📦 Manteniendo items temporales y agregando items del servidor')
+          console.log(' Manteniendo items temporales y agregando items del servidor')
           // Combinar items temporales con items del servidor
           // Si hay un item temporal y uno del servidor con el mismo productId, usar el del servidor
           const combinedItems = [...transformedItems]
@@ -394,22 +394,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         // Si el carrito está vacío en el servidor, SIEMPRE mantener items temporales si existen
         const tempItems = items.filter(item => isTemporaryId(item.id))
         if (tempItems.length > 0) {
-          console.log('📦 Carrito vacío en el servidor pero hay items temporales, manteniéndolos')
+          console.log(' Carrito vacío en el servidor pero hay items temporales, manteniéndolos')
           // Mantener solo los items temporales - NO limpiar
           setItems(tempItems)
         } else {
-          console.log('📦 Carrito vacío en el servidor y no hay items temporales')
+          console.log(' Carrito vacío en el servidor y no hay items temporales')
           // Solo limpiar si realmente no hay items temporales
           // Pero verificar primero si hay items en el estado actual antes de limpiar
           if (items.length === 0) {
             setItems([])
           } else {
-            console.log('⚠️ Hay items en el estado pero no son temporales, manteniéndolos')
+            console.log(' Hay items en el estado pero no son temporales, manteniéndolos')
             // Mantener los items que ya están
           }
         }
       } else {
-        console.warn('⚠️ Respuesta del servidor no tiene la estructura esperada:', response)
+        console.warn(' Respuesta del servidor no tiene la estructura esperada:', response)
         // NO limpiar el carrito si hay un problema con la respuesta
         // Mantener los items que ya están (incluyendo temporales)
       }
@@ -422,18 +422,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         err.message.includes('Usuario no autenticado')
       )
       
-      console.error('❌ Error al cargar carrito:', err, 'isAuthError:', isAuthError, 'session?.user:', !!session?.user)
+      console.error(' Error al cargar carrito:', err, 'isAuthError:', isAuthError, 'session?.user:', !!session?.user)
       
       // Si el usuario está autenticado según el cliente, NO limpiar el carrito
       // Puede ser un problema temporal de sesión/token que se resolverá
       if (session?.user) {
         // Mostrar error pero mantener los items del carrito
         setError(err instanceof Error ? err.message : 'Error al cargar el carrito. Los items locales se mantienen.')
-        console.warn('⚠️ Error loading cart pero usuario está autenticado. Manteniendo items locales:', err)
+        console.warn(' Error loading cart pero usuario está autenticado. Manteniendo items locales:', err)
         // NO limpiar el carrito - mantener los items que ya están en el estado local
       } else {
         // Si realmente no está autenticado, limpiar el carrito
-        console.log('⚠️ Usuario no autenticado, limpiando carrito')
+        console.log(' Usuario no autenticado, limpiando carrito')
         setItems([])
         setError(null)
       }
@@ -492,24 +492,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const isCartPage = cartPages.some(page => pathname.startsWith(page))
     const isCheckoutPage = pathname.startsWith('/checkout')
     
-    console.log('🔍 useEffect carrito:', { canUseCart, isCartPage, isCheckoutPage, pathname, userId })
+    console.log(' useEffect carrito:', { canUseCart, isCartPage, isCheckoutPage, pathname, userId })
     
     if (canUseCart && isCartPage) {
       // Si estamos en checkout y hay items temporales, NO refrescar el carrito
       // para evitar que se limpien los items temporales
       if (isCheckoutPage && hasTempItemsRef.current) {
-        console.log('⚠️ En checkout con items temporales, NO refrescando carrito para evitar pérdida de items')
+        console.log(' En checkout con items temporales, NO refrescando carrito para evitar pérdida de items')
         return
       }
       
       // Agregar un pequeño delay para evitar múltiples llamadas
       const timeoutId = setTimeout(() => {
-        console.log('⏰ Ejecutando refreshCart desde useEffect')
+        console.log(' Ejecutando refreshCart desde useEffect')
         refreshCart()
       }, 100)
       
       return () => {
-        console.log('🧹 Limpiando timeout de refreshCart')
+        console.log(' Limpiando timeout de refreshCart')
         clearTimeout(timeoutId)
       }
     } else if (!canUseCart) {
@@ -517,14 +517,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // NO limpiar si solo no estás en una página de carrito
       // Usar un ref para evitar loops infinitos
       if (!clearedCartRef.current) {
-        console.log('⚠️ Usuario no puede usar carrito, limpiando items')
+        console.log(' Usuario no puede usar carrito, limpiando items')
         setItems([])
         setIsOpen(false)
         setError(null)
         clearedCartRef.current = true
       }
     } else {
-      console.log('ℹ️ Manteniendo items del carrito (no en página de carrito pero usuario autenticado)')
+      console.log(' Manteniendo items del carrito (no en página de carrito pero usuario autenticado)')
     }
     // Si canUseCart es true pero no estás en una página de carrito, mantener los items
   }, [canUseCart, userId, pathname, refreshCart])
@@ -613,7 +613,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       // Si la respuesta es vacía (porque hubo un 401 pero el usuario está autenticado), mantener el item optimista
       if (!response || !response.item) {
-        console.warn('⚠️ No hay respuesta del servidor (posible problema de sesión). Manteniendo item optimista.')
+        console.warn(' No hay respuesta del servidor (posible problema de sesión). Manteniendo item optimista.')
         // Mantener el item optimista que ya agregamos
         // NO llamar refreshCart porque podría limpiar el carrito
         return true
@@ -633,7 +633,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         
         const transformedItem = transformServerItem(serverItem)
         
-        console.log('✅ Respuesta del servidor recibida:', {
+        console.log(' Respuesta del servidor recibida:', {
           optimisticId: optimisticItem.id,
           realId: transformedItem.id,
           productId: product.id,
@@ -641,26 +641,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         })
         
         setItems(prevItems => {
-          console.log('📦 Items antes de actualizar:', prevItems.length, prevItems.map(i => ({ id: i.id, productId: i.productId, name: i.name })))
+          console.log(' Items antes de actualizar:', prevItems.length, prevItems.map(i => ({ id: i.id, productId: i.productId, name: i.name })))
           
           // Buscar el item temporal por productId en lugar de id temporal
           const tempItemIndex = prevItems.findIndex(item => 
             item.id === optimisticItem.id || item.productId === product.id
           )
           
-          console.log('🔍 Índice encontrado:', tempItemIndex)
+          console.log(' Índice encontrado:', tempItemIndex)
           
           if (tempItemIndex >= 0) {
             // Reemplazar el item temporal con el real
             const updatedItems = [...prevItems]
             updatedItems[tempItemIndex] = transformedItem
-            console.log('✅ Item actualizado, total items:', updatedItems.length, updatedItems.map(i => ({ id: i.id, productId: i.productId, name: i.name })))
+            console.log(' Item actualizado, total items:', updatedItems.length, updatedItems.map(i => ({ id: i.id, productId: i.productId, name: i.name })))
             return updatedItems
           } else {
             // Si no encontramos el item temporal, agregar el nuevo
-            console.log('⚠️ Item temporal no encontrado, agregando nuevo item')
+            console.log(' Item temporal no encontrado, agregando nuevo item')
             const newItems = [...prevItems, transformedItem]
-            console.log('✅ Nuevo item agregado, total items:', newItems.length)
+            console.log(' Nuevo item agregado, total items:', newItems.length)
             return newItems
           }
         })
@@ -749,7 +749,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     // Si es un ID temporal, solo remover del estado local
     if (isTemporaryId(itemId)) {
-      console.log('⚠️ Removiendo item temporal del estado local')
+      console.log(' Removiendo item temporal del estado local')
       setItems(prevItems => prevItems.filter(item => item.id !== itemId))
       return true
     }
@@ -838,12 +838,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Si es un ID temporal, NO intentar sincronizar - solo actualizar localmente
     // La sincronización se hará cuando el usuario agregue el producto o cuando se recargue la página
     if (isTemporaryId(itemId)) {
-      console.log('⚠️ Actualizando item temporal localmente (sin sincronizar con servidor)')
+      console.log(' Actualizando item temporal localmente (sin sincronizar con servidor)')
       
       // Verificar si el item temporal existe
       const tempItem = items.find(item => item.id === itemId)
       if (!tempItem) {
-        console.warn('⚠️ Item temporal no encontrado en el estado local')
+        console.warn(' Item temporal no encontrado en el estado local')
         setItemOperationsLoading(false)
         return false
       }

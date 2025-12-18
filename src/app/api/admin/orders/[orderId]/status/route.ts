@@ -2,6 +2,7 @@ import { authOptions, prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
 import { OrderStatus } from "@prisma/client"
+import { NotificationService } from "@/services/notificationService"
 
 
 
@@ -78,6 +79,10 @@ export async function PATCH(
     
     // Verificar autenticación y rol
     if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'VENDEDOR')) {
+      console.error('[ORDER STATUS] No autorizado:', { 
+        hasSession: !!session, 
+        role: session?.user?.role 
+      })
       return NextResponse.json({ error: "No autorizado" }, { status: 403 })
     }
 
@@ -93,10 +98,21 @@ export async function PATCH(
       deliveryReceivedRut
     } = body
 
+    console.log('[ORDER STATUS] Request recibida:', {
+      orderId: resolvedParams.orderId,
+      newStatus: body.newStatus,
+      hasReason: !!body.reason,
+      hasNotes: !!body.notes,
+      hasTracking: !!body.trackingNumber
+    })
+
     // Validar que newStatus es válido
     if (!Object.values(OrderStatus).includes(newStatus)) {
+      console.error('[ORDER STATUS] Estado inválido:', newStatus)
       return NextResponse.json({ 
-        error: "Estado inválido" 
+        error: "Estado inválido",
+        receivedStatus: newStatus,
+        validStatuses: Object.values(OrderStatus)
       }, { status: 400 })
     }
 
@@ -104,10 +120,29 @@ export async function PATCH(
     const order = await prisma.order.findUnique({
       where: { id: resolvedParams.orderId },
       include: {
-        user: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            phone: true,
+            company: true,
+            type: true,
+            role: true,
+            validated: true
+          }
+        },
         items: {
           include: { 
-            product: true 
+            product: {
+              select: {
+                id: true,
+                name: true,
+                sku: true,
+                stock: true,
+                active: true
+              }
+            }
           }
         }
       }
@@ -219,9 +254,30 @@ export async function PATCH(
           })
         },
         include: {
-          user: true,
+          user: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              phone: true,
+              company: true,
+              type: true,
+              role: true,
+              validated: true
+            }
+          },
           items: {
-            include: { product: true }
+            include: { 
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  sku: true,
+                  stock: true,
+                  active: true
+                }
+              }
+            }
           }
         }
       })
@@ -268,6 +324,18 @@ export async function PATCH(
 
     console.log(`[ORDER STATUS] Pedido ${order.orderNumber}: ${order.status} → ${newStatus} (Método: ${order.shippingMethod})`)
 
+    // Enviar notificación de cambio de estado (en background)
+    NotificationService.sendStatusUpdate(
+      result.id,
+      order.status,
+      newStatus,
+      reason,
+      notes
+    ).catch(error => {
+      console.error('[NOTIFICATIONS] Error al enviar actualización de estado:', error)
+      // No fallar la actualización si falla la notificación
+    })
+
     return NextResponse.json({
       success: true,
       order: {
@@ -284,10 +352,29 @@ export async function PATCH(
 
   } catch (error) {
     console.error('[ORDER STATUS] Error:', error)
+    
+    // Si es un error de Prisma, extraer información útil
+    let errorMessage = "Error al actualizar estado del pedido"
+    let errorDetails: any = error instanceof Error ? error.message : 'Error desconocido'
+    
+    // Manejar errores específicos de Prisma
+    if (error && typeof error === 'object' && 'code' in error) {
+      const prismaError = error as any
+      if (prismaError.code === 'P2002') {
+        errorMessage = "Error de duplicado en la base de datos"
+      } else if (prismaError.code === 'P2025') {
+        errorMessage = "Registro no encontrado"
+      } else if (prismaError.code === 'P2003') {
+        errorMessage = "Error de referencia en la base de datos"
+      }
+      errorDetails = prismaError.meta || errorDetails
+    }
+    
     return NextResponse.json(
       { 
-        error: "Error al actualizar estado del pedido",
-        details: error instanceof Error ? error.message : 'Error desconocido'
+        error: errorMessage,
+        details: errorDetails,
+        code: error && typeof error === 'object' && 'code' in error ? (error as any).code : undefined
       },
       { status: 500 }
     )

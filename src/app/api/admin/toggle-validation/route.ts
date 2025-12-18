@@ -1,6 +1,7 @@
 import { withCSRFProtection, prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { withAdminAuth, AuthSession } from "@/lib/middleware/auth"
+import { NotificationService } from "@/services/notificationService"
 
 
 
@@ -29,6 +30,13 @@ async function toggleValidationHandler(request: NextRequest, session: AuthSessio
         validatedBy: validated ? session.user.id : null
       }
     })
+
+    // Enviar notificación de validación (solo si se valida, no si se desactiva)
+    if (validated) {
+      NotificationService.sendValidationEmail(userId, true).catch(error => {
+        console.error('[NOTIFICATIONS] Error al enviar email de validación:', error)
+      })
+    }
 
     return NextResponse.json({
       message: `Usuario ${validated ? 'validado' : 'desactivado'} exitosamente`

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { withUserRateLimit, withCSRFProtection, withAuth, AuthSession, ErrorHandler, ValidationError, BusinessLogicError } from "@/lib"
 import { OrderService } from "@/services"
+import { NotificationService } from "@/services/notificationService"
 import { z } from "zod"
 
 
@@ -17,7 +18,7 @@ async function createOrderHandler(request: NextRequest, session: AuthSession) {
   try {
     // Log para debugging (solo en desarrollo)
     if (process.env.NODE_ENV === "development") {
-      console.log('📦 Creando pedido - Usuario:', {
+      console.log('Creando pedido - Usuario:', {
         id: session.user.id,
         email: session.user.email,
         validated: session.user.validated,
@@ -36,6 +37,12 @@ async function createOrderHandler(request: NextRequest, session: AuthSession) {
 
     // Crear pedido usando el servicio (optimizado)
     const order = await OrderService.createOrder(validatedData, session.user)
+
+    // Enviar notificación de confirmación (en background, no bloquea la respuesta)
+    NotificationService.sendOrderConfirmation(order.id).catch(error => {
+      console.error('[NOTIFICATIONS] Error al enviar confirmación de pedido:', error)
+      // No fallar la creación del pedido si falla la notificación
+    })
 
     // Respuesta optimizada - solo datos esenciales para redirección rápida
     return NextResponse.json({
@@ -103,14 +110,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{}> 
     
     // Validar autenticación
     if (!session || !session.user) {
-      console.error('❌ Usuario no autenticado')
+      console.error('Usuario no autenticado')
       return NextResponse.json(
         { error: 'Usuario no autenticado' },
         { status: 401 }
       )
     }
     
-    console.log('✅ Sesión válida:', {
+    console.log('Sesión válida:', {
       userId: session.user.id,
       email: session.user.email,
       validated: session.user.validated
@@ -120,14 +127,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{}> 
     const csrfToken = request.headers.get("X-CSRF-Token") || request.headers.get("x-csrf-token")
     
     if (!csrfToken) {
-      console.warn('⚠️ Token CSRF no presente, pero continuando...')
+      console.warn('Token CSRF no presente, pero continuando...')
     }
     
     // Llamar al handler directamente
     return await createOrderHandler(request, session as any)
     
   } catch (error: any) {
-    console.error('❌ Error en POST /api/orders:', error)
+    console.error('Error en POST /api/orders:', error)
     
     // Si es error de JWT, dar mensaje específico
     if (error?.name === 'JWEDecryptionFailed' || error?.message?.includes('decryption')) {

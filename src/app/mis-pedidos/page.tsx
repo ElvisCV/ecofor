@@ -408,7 +408,7 @@ export default function MisPedidosPage() {
 
       // Si hay error 401 (no autorizado) o cualquier error, mostrar ejemplos
       if (!response.ok) {
-        console.log('⚠️ No se pudieron cargar pedidos reales, mostrando ejemplos')
+        console.log('No se pudieron cargar pedidos reales, mostrando ejemplos')
         setOrders([])
         setShowExamples(true)
         setError(null) // No mostrar error, solo usar ejemplos
@@ -429,7 +429,7 @@ export default function MisPedidosPage() {
       }
 
     } catch (err) {
-      console.log('⚠️ Error cargando pedidos, mostrando ejemplos:', err)
+      console.log('Error cargando pedidos, mostrando ejemplos:', err)
       // En caso de error, mostrar ejemplos en lugar de error
       setOrders([])
       setShowExamples(true)
@@ -868,25 +868,35 @@ export default function MisPedidosPage() {
                           
                           <div className="flex flex-col items-end space-y-1.5">
                             {!isExample ? (
-                              <Button
-                                onClick={() => handleDownloadPDF(order.id)}
-                                variant="outline"
-                                size="sm"
-                                disabled={downloadingPDF === order.id}
-                                className="border-emerald-200 hover:bg-emerald-50 text-xs h-8 disabled:opacity-50 transition-all hover:scale-105"
-                              >
-                                {downloadingPDF === order.id ? (
-                                  <>
-                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                    Generando...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Download className="h-3 w-3 mr-1" />
-                                    Descargar PDF
-                                  </>
-                                )}
-                              </Button>
+                              <div className="flex gap-2">
+                                <Button
+                                  onClick={() => router.push(`/mis-pedidos/${order.id}`)}
+                                  variant="outline"
+                                  size="sm"
+                                  className="border-emerald-200 hover:bg-emerald-50 text-xs h-8 transition-all hover:scale-105"
+                                >
+                                  Ver Detalles
+                                </Button>
+                                <Button
+                                  onClick={() => handleDownloadPDF(order.id)}
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={downloadingPDF === order.id}
+                                  className="border-emerald-200 hover:bg-emerald-50 text-xs h-8 disabled:opacity-50 transition-all hover:scale-105"
+                                >
+                                  {downloadingPDF === order.id ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                      Generando...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Download className="h-3 w-3 mr-1" />
+                                      PDF
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
                             ) : (
                               <div className={`text-xs text-gray-500 italic ${
                                 isExample ? 'animate-fade-in' : ''

@@ -9,7 +9,7 @@ export function HydrationCleanup() {
   useEffect(() => {
     // Esperar un poco para que las extensiones carguen
     const timer = setTimeout(() => {
-      console.log('🔧 Iniciando limpieza de atributos problemáticos...')
+      console.log('Iniciando limpieza de atributos problemáticos...')
       
       // Inicializar limpieza automática de atributos problemáticos
       const cleanup = initializeHydrationCleanup()

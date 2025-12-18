@@ -1,4 +1,3 @@
-// schema.prisma
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,80 +8,62 @@ datasource db {
 }
 
 model User {
-  id              String      @id @default(cuid())
-  email           String      @unique
+  id              String        @id @default(cuid())
+  email           String        @unique
   password        String
   name            String
-  rut             String?     @unique
+  rut             String?       @unique
   phone           String?
-  type            UserType    @default(NATURAL)
-  role            Role        @default(USER)
-  
-  // Datos empresa (solo si type = EMPRESA)
-  company         String?     // Razón social
-  businessType    String?     // Giro comercial
-  billingAddress  String?     // Dirección facturación
-  shippingAddress String?     // Dirección despacho
-  
-  // Estado validación
-  validated       Boolean     @default(false)
+  type            UserType      @default(NATURAL)
+  role            Role          @default(USER)
+  company         String?
+  businessType    String?
+  billingAddress  String?
+  shippingAddress String?
+  validated       Boolean       @default(false)
   validatedAt     DateTime?
-  validatedBy     String?     // ID admin que validó
-  
-  // Soft delete y versioning
+  validatedBy     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
   deletedAt       DateTime?
-  version         Int         @default(1)
-  
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  
-  // Relaciones para actividad
+  version         Int           @default(1)
+  isOnline        Boolean       @default(false)
+  lastSeen        DateTime?
   activityLogs    ActivityLog[]
-  sessionLogs     SessionLog[]
-  
-  // RELACIÓN: Pedidos del usuario
-  orders          Order[]
-  
-  // RELACIÓN: Carrito del usuario
   cart            Cart?
-  
-  // Índices simples
+  orders          Order[]
+  sessionLogs     SessionLog[]
+  priceList       PriceList?    @relation(fields: [priceListId], references: [id]) // Lista de precios asignada al usuario
+  priceListId     String?
+
   @@index([type])
   @@index([role])
   @@index([validated])
   @@index([createdAt])
   @@index([deletedAt])
-  
-  // Índices compuestos para queries frecuentes
-  @@index([type, role])                    // Filtros combinados por tipo y rol
-  @@index([validated, type])               // Usuarios validados por tipo
-  @@index([role, deletedAt])               // Usuarios activos por rol
-  @@index([createdAt, type])               // Usuarios por fecha y tipo
-  
+  @@index([type, role])
+  @@index([validated, type])
+  @@index([role, deletedAt])
+  @@index([createdAt, type])
   @@map("users")
 }
 
 model ActivityLog {
   id          String   @id @default(cuid())
   userId      String
-  action      String   // "login", "logout", "create_user", "view_product", "purchase", "order_created", "order_updated"
-  description String?  // Descripción detallada
+  action      String
+  description String?
   ipAddress   String?
-  metadata    Json?    // Datos adicionales en JSON
+  metadata    Json?
   createdAt   DateTime @default(now())
-  
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  // Índices simples
+
   @@index([userId])
   @@index([action])
   @@index([createdAt])
-  
-  // Índices compuestos para queries frecuentes
-  @@index([userId, action])                // Actividad por usuario y acción
-  @@index([action, createdAt])             // Actividad por acción y fecha
-  @@index([userId, createdAt])             // Actividad por usuario y fecha
-  
+  @@index([userId, action])
+  @@index([action, createdAt])
+  @@index([userId, createdAt])
   @@map("activity_logs")
 }
 
@@ -91,105 +72,73 @@ model SessionLog {
   userId    String
   startTime DateTime  @default(now())
   endTime   DateTime?
-  duration  Int?      // Duración en minutos
+  duration  Int?
   ipAddress String?
-  
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  // Índices compuestos para análisis de sesiones
-  @@index([userId, startTime])             // Sesiones por usuario y fecha
-  @@index([startTime, endTime])            // Sesiones activas por período
-  
+
+  @@index([userId, startTime])
+  @@index([startTime, endTime])
   @@map("session_logs")
 }
 
 model Category {
   id          String    @id @default(cuid())
-  name        String    @unique // Papelería, Químicos, Limpieza, EPP
-  slug        String    @unique // papeleria, quimicos, limpieza, epp
+  name        String    @unique
+  slug        String    @unique
   description String?
-  image       String?   // URL de imagen de la categoría
-  order       Int       @default(0) // Para ordenar las categorías
+  image       String?
+  order       Int       @default(0)
   active      Boolean   @default(true)
-  
-  // Soft delete y versioning
-  deletedAt   DateTime?
-  version     Int       @default(1)
-  
-  products    Product[]
-  
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  
-  // Índices simples
+  deletedAt   DateTime?
+  version     Int       @default(1)
+  products    Product[]
+
   @@index([active])
   @@index([order])
   @@index([deletedAt])
-  
-  // Índices compuestos
-  @@index([active, order])                 // Categorías activas ordenadas
-  
+  @@index([active, order])
   @@map("categories")
 }
 
 model Product {
-  id              String      @id @default(cuid())
-  name            String
-  slug            String      @unique
-  description     String?
-  shortDescription String?    // Descripción corta para listados
-  sku             String      @unique // Código del producto
-  
-  // Relación con categoría
-  categoryId      String
-  category        Category    @relation(fields: [categoryId], references: [id])
-  
-  // Precios base (sin descuentos)
-  basePrice       Decimal     @db.Decimal(10,2)
-  wholesalePrice  Decimal?    @db.Decimal(10,2) // Precio mayorista para empresas
-  
-  // Stock e inventario
-  stock           Int         @default(0)
-  minStock        Int         @default(5) // Stock mínimo para alertas
-  maxStock        Int?        // Stock máximo
-  
-  // Información del producto
-  brand           String?     // Marca del producto
-  unit            String      @default("unidad") // unidad, caja, litro, etc.
-  weight          Decimal?    @db.Decimal(8,3) // Peso en kg
-  dimensions      String?     // Dimensiones del producto
-  
-  // Imágenes y multimedia
-  images          String[]    // Array de URLs de imágenes
-  mainImage       String?     // Imagen principal
-  
-  // Estados y configuración
-  active          Boolean     @default(true)
-  featured        Boolean     @default(false) // Producto destacado
-  promotion       Boolean     @default(false) // En promoción
-  promotionPrice  Decimal?    @db.Decimal(10,2) // Precio promocional
-  promotionStart  DateTime?   // Inicio de promoción
-  promotionEnd    DateTime?   // Fin de promoción
-  
-  // SEO y metadata
-  metaTitle       String?
-  metaDescription String?
-  tags            String[]    // Tags para búsqueda
-  
-  // Soft delete y versioning
-  deletedAt       DateTime?
-  version         Int         @default(1)
-  
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  
-  // RELACIÓN: Items de pedidos
-  orderItems      OrderItem[]
-  
-  // RELACIÓN: Items de carrito
-  cartItems       CartItem[]
-  
-  // Índices simples
+  id               String         @id @default(cuid())
+  name             String
+  slug             String         @unique
+  description      String?
+  shortDescription String?
+  sku              String         @unique
+  categoryId       String
+  basePrice        Decimal        @db.Decimal(10, 2)
+  wholesalePrice   Decimal?       @db.Decimal(10, 2)
+  stock            Int            @default(0)
+  minStock         Int            @default(5)
+  maxStock         Int?
+  brand            String?
+  unit             String         @default("unidad")
+  weight           Decimal?       @db.Decimal(8, 3)
+  dimensions       String?
+  images           String[]
+  mainImage        String?
+  active           Boolean        @default(true)
+  featured         Boolean        @default(false)
+  promotion        Boolean        @default(false)
+  promotionPrice   Decimal?       @db.Decimal(10, 2)
+  promotionStart   DateTime?
+  promotionEnd     DateTime?
+  metaTitle        String?
+  metaDescription  String?
+  tags             String[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  deletedAt        DateTime?
+  version          Int            @default(1)
+  cartItems        CartItem[]
+  orderItems       OrderItem[]
+  category         Category       @relation(fields: [categoryId], references: [id])
+  productPrices    ProductPrice[]
+
   @@index([categoryId])
   @@index([active])
   @@index([featured])
@@ -198,308 +147,277 @@ model Product {
   @@index([basePrice])
   @@index([wholesalePrice])
   @@index([deletedAt])
-  
-  // Índices compuestos para queries frecuentes
-  @@index([categoryId, active])             // Productos activos por categoría
-  @@index([active, featured])               // Productos destacados activos
-  @@index([active, promotion])              // Productos en promoción activos
-  @@index([categoryId, stock])              // Stock por categoría
-  @@index([basePrice, active])              // Productos activos por precio
-  @@index([featured, active])               // Productos destacados activos
-  @@index([promotion, promotionStart, promotionEnd]) // Promociones activas
-  
+  @@index([categoryId, active])
+  @@index([active, featured])
+  @@index([active, promotion])
+  @@index([categoryId, stock])
+  @@index([basePrice, active])
+  @@index([featured, active])
+  @@index([promotion, promotionStart, promotionEnd])
   @@map("products")
 }
 
 model PriceRule {
-  id           String      @id @default(cuid())
-  name         String      @unique
-  userType     UserType?   // NATURAL, EMPRESA o null para todos
-  minQuantity  Int         @default(1) // Cantidad mínima
-  maxQuantity  Int?        // Cantidad máxima (null = sin límite)
-  discountType DiscountType @default(PORCENTAJE)
-  discountValue Decimal    @db.Decimal(5,2) // Porcentaje o valor fijo
-  active       Boolean     @default(true)
-  
-  // Soft delete y versioning
-  deletedAt    DateTime?
-  version      Int         @default(1)
-  
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  
-  // Índices simples
+  id            String       @id @default(cuid())
+  name          String       @unique
+  userType      UserType?
+  minQuantity   Int          @default(1)
+  maxQuantity   Int?
+  discountType  DiscountType @default(PORCENTAJE)
+  discountValue Decimal      @db.Decimal(5, 2)
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+  version       Int          @default(1)
+
   @@index([active])
   @@index([userType])
   @@index([deletedAt])
-  
-  // Índices compuestos
-  @@index([active, userType])               // Reglas activas por tipo de usuario
-  @@index([active, minQuantity])            // Reglas activas por cantidad mínima
-  
+  @@index([active, userType])
+  @@index([active, minQuantity])
   @@map("price_rules")
 }
-
-// ============ MODELOS PARA SISTEMA DE CARRITO ============
 
 model Cart {
   id        String     @id @default(cuid())
   userId    String     @unique
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items     CartItem[]
-  
-  // Soft delete y versioning
-  deletedAt DateTime?
-  version   Int        @default(1)
-  
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
-  
+  deletedAt DateTime?
+  version   Int        @default(1)
+  items     CartItem[]
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([deletedAt])
-  
   @@map("carts")
 }
 
 model CartItem {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   cartId    String
-  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   productId String
-  product   Product  @relation(fields: [productId], references: [id])
   quantity  Int
-  unitPrice Decimal  @db.Decimal(10,2)
-  discount  Decimal  @default(0) @db.Decimal(5,2)
-  
-  // Soft delete y versioning
+  unitPrice Decimal   @db.Decimal(10, 2)
+  discount  Decimal   @default(0) @db.Decimal(5, 2)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   deletedAt DateTime?
-  version   Int      @default(1)
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@unique([cartId, productId]) // Un producto solo puede estar una vez por carrito
-  
-  // Índices simples
+  version   Int       @default(1)
+  cart      Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
   @@index([cartId])
   @@index([productId])
   @@index([deletedAt])
-  
-  // Índices compuestos
-  @@index([cartId, deletedAt])              // Items activos del carrito
-  
+  @@index([cartId, deletedAt])
   @@map("cart_items")
 }
 
-// ============ MODELOS PARA SISTEMA DE PEDIDOS ============
-
 model Order {
-  id              String      @id @default(cuid())
-  orderNumber     String      @unique // Formato: ECO-2025-001, ECO-2025-002, etc.
-  
-  // Relación con usuario
-  userId          String
-  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  // Información del pedido
-  status          OrderStatus @default(RECIBIDO)
-  type            OrderType   @default(COMPRA) // COMPRA o COTIZACION
-  
-  // Montos
-  subtotal        Decimal     @db.Decimal(10,2)
-  discountAmount  Decimal     @default(0) @db.Decimal(10,2) // Descuentos aplicados
-  shippingCost    Decimal     @default(0) @db.Decimal(10,2)
-  total           Decimal     @db.Decimal(10,2)
-  
-  // Direcciones y despacho
-  shippingAddress String
-  billingAddress  String?
-  shippingMethod  ShippingMethod @default(RETIRO_TIENDA)
-  shippingCity    String?     // "Concepción", "Chillán", "Los Ángeles"
-  shippingZone    String?     // "Gran Concepción", "Región del Bío-Bío"
-  
-  // Fechas importantes
-  shippingDate    DateTime?   // Fecha programada de despacho
-  deliveredDate   DateTime?   // Fecha de entrega real
-  estimatedDate   DateTime?   // Fecha estimada de entrega
-  
-  // Notas y observaciones
-  customerNotes   String?     // Notas del cliente
-  adminNotes      String?     // Notas internas del admin
-  cancelReason    String?     // Razón de cancelación si aplica
-  
-  // Tracking y seguimiento
-  trackingNumber  String?     // Para courier externos (FedEx, etc.)
-  trackingUrl     String?     // URL de seguimiento externo
-  
-  // Procesamiento y asignación
-  processedBy     String?     // ID del admin que procesó
-  processedAt     DateTime?
-  assignedTo      String?     // ID del vendedor asignado
-  assignedAt      DateTime?
-  
-  // Control de crédito (para empresas)
-  requiresApproval Boolean    @default(false) // Si requiere aprobación por crédito
-  approvedBy      String?     // ID de quien aprobó
-  approvedAt      DateTime?
-  
-  // Soft delete y versioning
-  deletedAt       DateTime?
-  version         Int         @default(1)
-  
-  // Timestamps
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  
-  // Relaciones
-  items           OrderItem[]
-  statusHistory   OrderStatusHistory[]
-  
-  // Índices simples
+  id               String               @id @default(cuid())
+  orderNumber      String               @unique
+  userId           String
+  status           OrderStatus          @default(RECIBIDO)
+  type             OrderType            @default(COMPRA)
+  subtotal         Decimal              @db.Decimal(10, 2)
+  discountAmount   Decimal              @default(0) @db.Decimal(10, 2)
+  shippingCost     Decimal              @default(0) @db.Decimal(10, 2)
+  total            Decimal              @db.Decimal(10, 2)
+  shippingAddress  String
+  billingAddress   String?
+  shippingMethod   ShippingMethod       @default(RETIRO_TIENDA)
+  shippingCity     String?
+  shippingZone     String?
+  shippingDate     DateTime?
+  deliveredDate    DateTime?
+  estimatedDate    DateTime?
+  customerNotes    String?
+  adminNotes       String?
+  cancelReason     String?
+  trackingNumber   String?
+  trackingUrl      String?
+  processedBy      String?
+  processedAt      DateTime?
+  assignedTo       String?
+  assignedAt       DateTime?
+  requiresApproval Boolean              @default(false)
+  approvedBy       String?
+  approvedAt       DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  deletedAt        DateTime?
+  version          Int                  @default(1)
+  items            OrderItem[]
+  statusHistory    OrderStatusHistory[]
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([status])
   @@index([orderNumber])
   @@index([createdAt])
   @@index([deletedAt])
-  
-  // Índices compuestos para queries frecuentes
-  @@index([userId, status])                 // Pedidos por usuario y estado
-  @@index([status, createdAt])              // Pedidos por estado y fecha
-  @@index([userId, createdAt])              // Pedidos por usuario y fecha
-  @@index([type, status])                   // Pedidos por tipo y estado
-  @@index([shippingMethod, status])         // Pedidos por método de envío y estado
-  @@index([processedBy, status])            // Pedidos procesados por admin
-  @@index([assignedTo, status])             // Pedidos asignados por vendedor
-  
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([type, status])
+  @@index([shippingMethod, status])
+  @@index([processedBy, status])
+  @@index([assignedTo, status])
   @@map("orders")
 }
 
 model OrderItem {
-  id          String   @id @default(cuid())
-  
-  // Relaciones
+  id          String    @id @default(cuid())
   orderId     String
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  
   productId   String
-  product     Product  @relation(fields: [productId], references: [id])
-  
-  // Información del item al momento de la compra (snapshot)
-  productSku  String   // SKU del producto al momento de la compra
-  productName String   // Nombre del producto al momento de la compra
-  productUnit String   // Unidad del producto (unidad, caja, litro)
-  
-  // Cantidades y precios
+  productSku  String
+  productName String
+  productUnit String
   quantity    Int
-  unitPrice   Decimal  @db.Decimal(10,2) // Precio unitario al momento de la compra
-  discount    Decimal  @default(0) @db.Decimal(5,2) // Descuento aplicado (%)
-  subtotal    Decimal  @db.Decimal(10,2) // quantity * unitPrice * (1 - discount/100)
-  
-  // Notas específicas del item
+  unitPrice   Decimal   @db.Decimal(10, 2)
+  discount    Decimal   @default(0) @db.Decimal(5, 2)
+  subtotal    Decimal   @db.Decimal(10, 2)
   notes       String?
-  
-  // Soft delete y versioning
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
-  version     Int      @default(1)
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  // Índices simples
+  version     Int       @default(1)
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id])
+
   @@index([orderId])
   @@index([productId])
   @@index([productSku])
   @@index([deletedAt])
-  
-  // Índices compuestos
-  @@index([orderId, deletedAt])             // Items activos del pedido
-  @@index([productId, orderId])             // Items por producto y pedido
-  
+  @@index([orderId, deletedAt])
+  @@index([productId, orderId])
   @@map("order_items")
 }
 
 model OrderStatusHistory {
-  id          String      @id @default(cuid())
-  
-  // Relación
-  orderId     String
-  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  
-  // Estado y cambio
-  fromStatus  OrderStatus?    // Estado anterior (null para el primer estado)
-  toStatus    OrderStatus     // Estado nuevo
-  
-  // Información del cambio
-  changedBy   String      // ID del usuario que hizo el cambio
-  changedAt   DateTime    @default(now())
-  reason      String?     // Razón del cambio de estado
-  notes       String?     // Notas adicionales
-  
-  // Metadata del cambio
-  location    String?     // Ubicación donde se hizo el cambio
-  ipAddress   String?     // IP de quien hizo el cambio
-  
-  // Soft delete y versioning
-  deletedAt   DateTime?
-  version     Int         @default(1)
-  
-  // Índices simples
+  id         String       @id @default(cuid())
+  orderId    String
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  changedBy  String
+  changedAt  DateTime     @default(now())
+  reason     String?
+  notes      String?
+  location   String?
+  ipAddress  String?
+  deletedAt  DateTime?
+  version    Int          @default(1)
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
   @@index([orderId])
   @@index([changedAt])
   @@index([deletedAt])
-  
-  // Índices compuestos
-  @@index([orderId, changedAt])             // Historial ordenado por pedido
-  @@index([toStatus, changedAt])            // Cambios por estado y fecha
-  @@index([changedBy, changedAt])           // Cambios por usuario y fecha
-  
+  @@index([orderId, changedAt])
+  @@index([toStatus, changedAt])
+  @@index([changedBy, changedAt])
   @@map("order_status_history")
 }
 
-// ============ ENUMS EN ESPAÑOL ============
-
 enum UserType {
-  NATURAL   // Persona natural
-  EMPRESA   // Empresa/Institución
+  NATURAL
+  EMPRESA
 }
 
 enum Role {
-  USER      // Usuario estándar
-  ADMIN     // Administrador completo
-  VENDEDOR  // Vendedor con permisos limitados
+  USER
+  ADMIN
+  VENDEDOR
 }
 
 enum DiscountType {
-  PORCENTAJE  // Descuento porcentual
-  FIJO        // Descuento fijo en pesos
+  PORCENTAJE
+  FIJO
 }
 
 enum OrderStatus {
-  // Estados principales del flujo
-  RECIBIDO      // Pedido creado por el cliente
-  VALIDANDO     // Revisando datos y disponibilidad
-  APROBADO      // Pedido aprobado para procesamiento
-  PREPARANDO    // Armando el pedido en bodega
-  LISTO         // Pedido preparado para despacho
-  EN_RUTA       // Despachado, en camino
-  ENTREGADO     // Cliente recibió el pedido
-  
-  // Estados especiales
-  COTIZACION    // Solo para presupuestos
-  CANCELADO     // Pedido cancelado
-  RECHAZADO     // Pedido rechazado (stock, crédito, etc.)
-  EN_ESPERA     // Pausado por algún motivo
+  RECIBIDO
+  VALIDANDO
+  APROBADO
+  PREPARANDO
+  LISTO
+  EN_RUTA
+  ENTREGADO
+  COTIZACION
+  CANCELADO
+  RECHAZADO
+  EN_ESPERA
 }
 
 enum OrderType {
-  COMPRA        // Compra real
-  COTIZACION    // Cotización/Presupuesto
+  COMPRA
+  COTIZACION
 }
 
 enum ShippingMethod {
-  RETIRO_TIENDA     // Retiro en tienda
-  DESPACHO_GRATIS   // Despacho gratuito (Gran Concepción, >$35.000)
-  RUTA_PROGRAMADA   // Ruta programada (Chillán jueves, Los Ángeles viernes)
-  COURIER           // Courier externo (FedEx, Starken)
-  DESPACHO_ESPECIAL // Despacho especial
+  RETIRO_TIENDA
+  DESPACHO_GRATIS
+  RUTA_PROGRAMADA
+  COURIER
+  DESPACHO_ESPECIAL
+}
+
+enum PriceListType {
+  STANDARD // Precio mesón / precio estándar
+  WHOLESALE // Precio mayorista general
+  CUSTOM // Lista personalizada por cliente
+  PROMOTIONAL // Lista promocional
+}
+
+model PriceList {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  type        PriceListType @default(STANDARD)
+  active      Boolean       @default(true)
+  isDefault   Boolean       @default(false) // Solo una lista puede ser default
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+  version     Int           @default(1)
+
+  // Relaciones
+  productPrices ProductPrice[]
+  users         User[] // Usuarios asignados a esta lista
+
+  @@index([type])
+  @@index([active])
+  @@index([isDefault])
+  @@index([deletedAt])
+  @@index([type, active])
+  @@map("price_lists")
+}
+
+model ProductPrice {
+  id          String    @id @default(cuid())
+  productId   String
+  priceListId String
+  price       Decimal   @db.Decimal(10, 2)
+  minQuantity Int       @default(1) // Cantidad mínima para aplicar este precio (siempre requerido)
+  maxQuantity Int? // Cantidad máxima (null = sin límite)
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  version     Int       @default(1)
+
+  // Relaciones
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  priceList PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, priceListId, minQuantity]) // Un precio por producto/lista/cantidad
+  @@index([productId])
+  @@index([priceListId])
+  @@index([active])
+  @@index([deletedAt])
+  @@index([productId, priceListId])
+  @@index([priceListId, active])
+  @@map("product_prices")
 }

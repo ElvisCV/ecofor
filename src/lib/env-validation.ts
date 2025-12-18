@@ -66,8 +66,8 @@ export function validateEnv(): EnvConfig {
     
     // Log de configuración en desarrollo
     if (validatedEnv.NODE_ENV === 'development') {
-      console.log('✅ Variables de entorno validadas correctamente')
-      console.log('📋 Configuración cargada:', {
+      console.log('Variables de entorno validadas correctamente')
+      console.log('Configuración cargada:', {
         nodeEnv: validatedEnv.NODE_ENV,
         appName: validatedEnv.APP_NAME,
         appVersion: validatedEnv.APP_VERSION,
@@ -80,7 +80,7 @@ export function validateEnv(): EnvConfig {
     
     return validatedEnv
   } catch (error) {
-    console.error('❌ Error validando variables de entorno:')
+    console.error('Error validando variables de entorno:')
     
     if (error instanceof z.ZodError) {
       error.issues.forEach((err: any) => {
@@ -90,7 +90,7 @@ export function validateEnv(): EnvConfig {
       console.error('  - Error desconocido:', error)
     }
     
-    console.error('\n🔧 Variables de entorno requeridas:')
+    console.error('\nVariables de entorno requeridas:')
     console.error('  - DATABASE_URL: URL de conexión a la base de datos')
     console.error('  - NEXTAUTH_URL: URL de la aplicación')
     console.error('  - NEXTAUTH_SECRET: Clave secreta para NextAuth (mínimo 32 caracteres)')
@@ -181,7 +181,7 @@ if (process.env.NODE_ENV !== 'test') {
   } catch (error) {
     // En desarrollo, solo mostrar warning
     if (process.env.NODE_ENV === 'development') {
-      console.warn('⚠️ Variables de entorno no validadas correctamente')
+      console.warn('Variables de entorno no validadas correctamente')
     } else {
       // En producción, fallar inmediatamente
       throw error

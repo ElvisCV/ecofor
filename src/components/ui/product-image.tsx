@@ -2,7 +2,7 @@
 
 
 import { memo, useState, useCallback, useMemo } from "react"
-import { HydrationBoundary } from "./hydration-boundary"
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 import Image from "next/image"
 
 

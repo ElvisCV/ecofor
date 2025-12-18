@@ -1,7 +1,4 @@
-// ============================================
-// UI COMPONENTS EXPORTS
 // Exporta todos los componentes de UI reutilizables
-// ============================================
 
 export * from './alert'
 export * from './animated-order-button'
@@ -17,4 +14,4 @@ export * from './input'
 export * from './label'
 export * from './progress'
 export * from './product-image'
-export * from './hydration-boundary'
+export * from './table'

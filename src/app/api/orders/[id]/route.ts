@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 import { OrderStatus } from "@prisma/client"
+import { NotificationService } from "@/services/notificationService"
 
 
 
@@ -337,8 +338,17 @@ async function patchOrderHandler(
       return order
     })
 
-    // TODO: Aquí se pueden agregar notificaciones por email/WhatsApp
-    // sendOrderStatusNotification(updatedOrder, newStatus)
+    // Enviar notificación de cambio de estado (en background)
+    NotificationService.sendStatusUpdate(
+      updatedOrder.id,
+      currentStatus,
+      newStatus,
+      validatedData.reason,
+      validatedData.notes
+    ).catch(error => {
+      console.error('[NOTIFICATIONS] Error al enviar actualización de estado:', error)
+      // No fallar la actualización si falla la notificación
+    })
 
     return NextResponse.json({
       message: `Pedido actualizado a estado: ${newStatus}`,

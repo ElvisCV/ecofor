@@ -12,6 +12,7 @@ import { SafeImage } from "./safe-image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
+import { RegisterToViewPrice } from "./register-to-view-price"
 
 
 interface ProductCardProps {
@@ -21,14 +22,14 @@ interface ProductCardProps {
     slug: string
     shortDescription?: string
     sku: string
-    finalPrice: number
-    originalPrice: number | null
-    isOnPromotion: boolean
-    priceDisplay: {
+    finalPrice?: number | null
+    originalPrice?: number | null
+    isOnPromotion?: boolean
+    priceDisplay?: {
       final: number
       original: number | null
       discount: number
-    }
+    } | null
     stock: number
     minStock: number
     brand?: string
@@ -50,9 +51,10 @@ interface ProductCardProps {
     }
   }
   userType?: string
+  canViewPrices?: boolean
 }
 
-export function ProductCard({ product, userType }: ProductCardProps) {
+export function ProductCard({ product, userType, canViewPrices = false }: ProductCardProps) {
   const { addItem, canUseCart } = useCart()
   const [isAdding, setIsAdding] = useState(false)
   const [justAdded, setJustAdded] = useState(false)
@@ -95,14 +97,15 @@ export function ProductCard({ product, userType }: ProductCardProps) {
     
     try {
       // Configurar el producto para el carrito
+      // Si no hay precio visible, usar 0 como fallback (el backend calculará el precio correcto)
       const productForCart = {
         id: product.id,
         name: product.name,
         slug: product.slug,
         shortDescription: product.shortDescription || '',
         sku: product.sku,
-        basePrice: product.finalPrice,
-        wholesalePrice: product.finalPrice,
+        basePrice: product.finalPrice || 0,
+        wholesalePrice: product.finalPrice || 0,
         stock: product.stock,
         brand: product.brand || '',
         unit: product.unit || 'unidad',
@@ -187,7 +190,7 @@ export function ProductCard({ product, userType }: ProductCardProps) {
             Destacado
           </Badge>
         )}
-        {product.isOnPromotion && product.priceDisplay && (
+        {canViewPrices && product.isOnPromotion && product.priceDisplay && (
           <Badge className="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white shadow-lg border-0 font-bold px-2.5 py-0.5 text-sm">
             <Tag className="w-3 h-3 mr-1" />
             -{product.priceDisplay.discount || 0}% OFF
@@ -309,33 +312,37 @@ export function ProductCard({ product, userType }: ProductCardProps) {
           {/* Spacer para empujar precio y botón al fondo */}
           <div className="flex-1" />
 
-          {/* Precio destacado */}
-          <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl p-4 border-2 border-emerald-200 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs text-emerald-700 font-semibold uppercase tracking-wide block mb-1">
-                  Precio
-                </span>
-                <div className={`text-2xl font-black ${
-                  product.isOnPromotion ? 'text-red-600' : 'text-emerald-600'
-                }`}>
-                  {formatPrice(product.finalPrice || 0)}
-                </div>
-                <span className="text-xs text-emerald-600 font-medium">
-                  por {product.unit || 'unidad'}
-                </span>
-              </div>
-              
-              {product.isOnPromotion && product.originalPrice && (
-                <div className="text-right">
-                  <span className="text-xs text-gray-500 block mb-1">Antes:</span>
-                  <span className="text-sm text-gray-500 line-through font-semibold">
-                    {formatPrice(product.originalPrice)}
+          {/* Precio destacado o mensaje de registro */}
+          {canViewPrices && product.finalPrice !== null && product.finalPrice !== undefined ? (
+            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl p-4 border-2 border-emerald-200 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-emerald-700 font-semibold uppercase tracking-wide block mb-1">
+                    Precio
+                  </span>
+                  <div className={`text-2xl font-black ${
+                    product.isOnPromotion ? 'text-red-600' : 'text-emerald-600'
+                  }`}>
+                    {formatPrice(product.finalPrice || 0)}
+                  </div>
+                  <span className="text-xs text-emerald-600 font-medium">
+                    por {product.unit || 'unidad'}
                   </span>
                 </div>
-              )}
+                
+                {product.isOnPromotion && product.originalPrice && (
+                  <div className="text-right">
+                    <span className="text-xs text-gray-500 block mb-1">Antes:</span>
+                    <span className="text-sm text-gray-500 line-through font-semibold">
+                      {formatPrice(product.originalPrice)}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <RegisterToViewPrice variant="compact" />
+          )}
 
           {/* Botón de agregar al carrito */}
           <Button 

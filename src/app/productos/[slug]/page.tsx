@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { SafeImage } from "@/components/ui/safe-image"
+import { RegisterToViewPrice } from "@/components/ui/register-to-view-price"
 
 interface Product {
   id: string
@@ -372,12 +373,7 @@ function ProductDetailContent() {
                   )}
                 </div>
               ) : (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                  <p className="text-yellow-800 text-sm">
-                    <AlertCircle className="h-4 w-4 inline mr-2" />
-                    Inicia sesión para ver precios
-                  </p>
-                </div>
+                <RegisterToViewPrice variant="default" />
               )}
 
               {/* Descripción */}
